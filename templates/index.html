@@ -1,0 +1,54 @@
+<!-- AI assistance (Gemini) was used for layout scaffolding and debugging. -->
+{% extends "layout.html" %}
+{% block title %}My Groups{% endblock %}
+
+{% block main %}
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="card p-4">
+            <h5 class="mb-3">Create a New Group</h5>
+            <form action="/groups/create" method="post">
+                <div class="mb-3">
+                    <label class="form-label">Group Name</label>
+                    <input class="form-control" name="name" placeholder="e.g., Hostel Room 304" required type="text">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Members (comma-separated)</label>
+                    <input class="form-control" name="members" placeholder="e.g., Arun, Karthik, Rohan" required type="text">
+                    <div class="form-text">Include yourself and everyone splitting expenses.</div>
+                </div>
+                <button class="btn btn-primary w-100" type="submit">Create Group</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <h5 class="mb-3">Your Groups ({{ groups|length }})</h5>
+        {% if groups %}
+            <div class="row g-3">
+                {% for group in groups %}
+                    <div class="col-md-6">
+                        <div class="card h-100 p-3">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <h5 class="card-title mb-0">{{ group["name"] }}</h5>
+                                <span class="badge bg-secondary">{{ group["member_count"] }} members</span>
+                            </div>
+                            <p class="text-muted small mb-3">{{ group["member_names"] }}</p>
+                            <div class="mt-auto d-flex gap-2">
+                                <a class="btn btn-outline-primary btn-sm flex-grow-1" href="/group/{{ group['id'] }}">Open Group</a>
+                                <form action="/group/{{ group['id'] }}/delete" class="m-0" method="post" onsubmit="return confirm('Delete this group and all its expenses?');">
+                                    <button class="btn btn-outline-danger btn-sm" type="submit">Delete</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="card p-4 text-center text-muted">
+                <p class="mb-0">No groups yet. Create your first group on the left to start tracking expenses.</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

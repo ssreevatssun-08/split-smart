@@ -1,0 +1,24 @@
+<!-- AI assistance (Gemini) was used for layout scaffolding and debugging. -->
+{% extends "layout.html" %}
+{% block title %}Log In{% endblock %}
+
+{% block main %}
+<div class="row justify-content-center">
+    <div class="col-md-5 col-lg-4">
+        <div class="card p-4">
+            <h3 class="mb-3 text-center">Log In</h3>
+            <form action="/login" method="post">
+                <div class="mb-3">
+                    <label class="form-label">Username</label>
+                    <input autocomplete="off" autofocus class="form-control" name="username" required type="text">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Password</label>
+                    <input class="form-control" name="password" required type="password">
+                </div>
+                <button class="btn btn-primary w-100" type="submit">Log In</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

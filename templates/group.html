@@ -1,0 +1,300 @@
+<!-- AI assistance (Gemini) was used for layout scaffolding and debugging. -->
+{% extends "layout.html" %}
+{% block title %}{{ group["name"] }}{% endblock %}
+
+{% block main %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="mb-1">{{ group["name"] }}</h2>
+        <p class="text-muted mb-0">
+            Members:
+            {% for m in members %}
+                <span class="badge bg-light text-dark border me-1">{{ m["name"] }}</span>
+            {% endfor %}
+        </p>
+    </div>
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-secondary btn-sm" href="/">&larr; All Groups</a>
+        <form action="/group/{{ group['id'] }}/delete" class="m-0" method="post" onsubmit="return confirm('Delete this entire trip and all its history?');">
+            <button class="btn btn-outline-danger btn-sm" type="submit">Delete Trip</button>
+        </form>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="card p-4">
+            <h5 class="mb-3">Add an Expense</h5>
+            <form action="/group/{{ group['id'] }}/expense" method="post">
+                <div class="mb-3">
+                    <label class="form-label">Description</label>
+                    <input class="form-control" name="description" placeholder="e.g., Dinner, Cab fare, Groceries" required type="text">
+                </div>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="form-label">Total Bill Amount</label>
+                        <input class="form-control" id="totalAmountInput" min="0.01" name="amount" placeholder="0.00" required step="0.01" type="number">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label">Category</label>
+                        <select class="form-select" name="category" required>
+                            <option value="Food">Food</option>
+                            <option value="Travel">Travel</option>
+                            <option value="Rent">Rent</option>
+                            <option value="Utilities">Utilities</option>
+                            <option value="Entertainment">Entertainment</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label d-block">1. Who Paid?</label>
+                    <div class="btn-group w-100 mb-2" role="group">
+                        <input checked class="btn-check" id="payerSingle" name="payer_mode" type="radio" value="single">
+                        <label class="btn btn-outline-secondary btn-sm" for="payerSingle">Single Payer</label>
+
+                        <input class="btn-check" id="payerMultiple" name="payer_mode" type="radio" value="multiple">
+                        <label class="btn btn-outline-secondary btn-sm" for="payerMultiple">Multiple Payers</label>
+                    </div>
+
+                    <div id="singlePayerBox">
+                        <select class="form-select" name="paid_by">
+                            {% for m in members %}
+                                <option value="{{ m['id'] }}">{{ m["name"] }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="d-none border rounded p-2 bg-light" id="multiPayerBox">
+                        <div class="small text-muted mb-2">Enter amount paid by each person (leave blank for 0):</div>
+                        {% for m in members %}
+                            <div class="input-group input-group-sm mb-1">
+                                <span class="input-group-text w-50">{{ m["name"] }}</span>
+                                <input class="form-control paid-input" min="0" name="paid_{{ m['id'] }}" placeholder="0.00" step="0.01" type="number">
+                            </div>
+                        {% endfor %}
+                        <div class="small fw-semibold mt-1 text-end" id="paidSumLabel">Paid entered: 0.00 / Bill: 0.00</div>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label d-block">2. Split Among (Who Owes?)</label>
+                    <div class="btn-group w-100 mb-2" role="group">
+                        <input checked class="btn-check" id="splitEqual" name="split_type" type="radio" value="equal">
+                        <label class="btn btn-outline-primary btn-sm" for="splitEqual">Equal Split</label>
+
+                        <input class="btn-check" id="splitCustom" name="split_type" type="radio" value="custom">
+                        <label class="btn btn-outline-primary btn-sm" for="splitCustom">Custom Shares</label>
+                    </div>
+
+                    <div class="border rounded p-2" id="equalSplitBox">
+                        <div class="small text-muted mb-1">Select who shares this bill:</div>
+                        {% for m in members %}
+                            <div class="form-check">
+                                <input checked class="form-check-input" id="member_{{ m['id'] }}" name="split_members" type="checkbox" value="{{ m['id'] }}">
+                                <label class="form-check-label" for="member_{{ m['id'] }}">{{ m["name"] }}</label>
+                            </div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="d-none border rounded p-2 bg-light" id="customSplitBox">
+                        <div class="small text-muted mb-2">Enter each person's share of the bill (leave blank for 0):</div>
+                        {% for m in members %}
+                            <div class="input-group input-group-sm mb-1">
+                                <span class="input-group-text w-50">{{ m["name"] }}</span>
+                                <input class="form-control custom-split-input" min="0" name="custom_{{ m['id'] }}" placeholder="0.00" step="0.01" type="number">
+                            </div>
+                        {% endfor %}
+                        <div class="small fw-semibold mt-1 text-end" id="splitSumLabel">Split entered: 0.00 / Bill: 0.00</div>
+                    </div>
+                </div>
+
+                <button class="btn btn-primary w-100" type="submit">Save Expense</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card p-4 mb-4">
+            <h5 class="mb-3">Simplified Settlements</h5>
+            {% if transfers %}
+                <ul class="list-group list-group-flush">
+                    {% for t in transfers %}
+                        <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                            <div>
+                                <strong>{{ t["from_name"] }}</strong>
+                                <span class="text-muted mx-1">pays</span>
+                                <strong>{{ t["to_name"] }}</strong>
+                                <span class="badge bg-warning text-dark ms-2 currency">{{ t["amount_cents"] | currency }}</span>
+                            </div>
+                            <form action="/group/{{ group['id'] }}/settle" class="m-0" method="post">
+                                <input name="payer_id" type="hidden" value="{{ t['from_id'] }}">
+                                <input name="receiver_id" type="hidden" value="{{ t['to_id'] }}">
+                                <input name="amount_cents" type="hidden" value="{{ t['amount_cents'] }}">
+                                <button class="btn btn-success btn-sm" type="submit">Settle</button>
+                            </form>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <div class="alert alert-success mb-0">All settled up! No transfers needed.</div>
+            {% endif %}
+        </div>
+
+        <div class="card p-4 mb-4">
+            <h5 class="mb-3">Member Net Balances</h5>
+            <div class="row g-2">
+                {% for b in balances %}
+                    <div class="col-sm-6">
+                        <div class="border rounded p-2 d-flex justify-content-between align-items-center">
+                            <span>{{ b["name"] }}</span>
+                            {% if b["net_cents"] > 0 %}
+                                <span class="text-success fw-semibold currency">+{{ b["net_cents"] | currency }}</span>
+                            {% elif b["net_cents"] < 0 %}
+                                <span class="text-danger fw-semibold currency">{{ b["net_cents"] | currency }}</span>
+                            {% else %}
+                                <span class="text-muted currency">0.00</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        {% if expenses %}
+            <div class="card p-4 mb-4">
+                <h5 class="mb-3">Spending by Category</h5>
+                <div style="height: 220px;">
+                    <canvas data-group-id="{{ group['id'] }}" id="categoryChart"></canvas>
+                </div>
+            </div>
+        {% endif %}
+
+        <div class="card p-4 mb-4">
+            <h5 class="mb-3">Expense Ledger ({{ expenses|length }})</h5>
+            {% if expenses %}
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Description</th>
+                                <th>Category</th>
+                                <th>Paid By</th>
+                                <th>Split</th>
+                                <th class="text-end">Amount</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for exp in expenses %}
+                                <tr>
+                                    <td>
+                                        <div class="fw-semibold">{{ exp["description"] }}</div>
+                                        <small class="text-muted">{{ exp["created_at"][:10] }}</small>
+                                    </td>
+                                    <td><span class="badge bg-secondary">{{ exp["category"] }}</span></td>
+                                    <td><small>{{ exp["paid_by_summary"] }}</small></td>
+                                    <td><small class="text-muted">{{ exp["split_summary"] }}</small></td>
+                                    <td class="text-end fw-semibold currency">{{ exp["amount_cents"] | currency }}</td>
+                                    <td class="text-end">
+                                        <form action="/group/{{ group['id'] }}/expense/{{ exp['id'] }}/delete" class="m-0" method="post" onsubmit="return confirm('Delete this expense?');">
+                                            <button class="btn btn-outline-danger btn-sm py-0 px-2" title="Delete expense" type="submit">&times;</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p class="text-muted mb-0">No expenses logged yet. Add your first expense using the form on the left.</p>
+            {% endif %}
+        </div>
+
+        {% if settlements %}
+            <div class="card p-4">
+                <h5 class="mb-3">Recorded Settlements ({{ settlements|length }})</h5>
+                <ul class="list-group list-group-flush">
+                    {% for s in settlements %}
+                        <li class="list-group-item px-0 d-flex justify-content-between align-items-center small">
+                            <span>
+                                <strong>{{ s["payer_name"] }}</strong> paid <strong>{{ s["receiver_name"] }}</strong>
+                                <span class="text-muted ms-1">({{ s["settled_at"][:10] }})</span>
+                            </span>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="text-success fw-semibold currency">{{ s["amount_cents"] | currency }}</span>
+                                <form action="/group/{{ group['id'] }}/settlement/{{ s['id'] }}/delete" class="m-0" method="post" onsubmit="return confirm('Undo this settlement?');">
+                                    <button class="btn btn-outline-danger btn-sm py-0 px-2" title="Undo settlement" type="submit">&times;</button>
+                                </form>
+                            </div>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='charts.js') }}"></script>
+<script>
+    const payerSingle = document.getElementById("payerSingle");
+    const payerMultiple = document.getElementById("payerMultiple");
+    const singlePayerBox = document.getElementById("singlePayerBox");
+    const multiPayerBox = document.getElementById("multiPayerBox");
+
+    const equalRadio = document.getElementById("splitEqual");
+    const customRadio = document.getElementById("splitCustom");
+    const equalBox = document.getElementById("equalSplitBox");
+    const customBox = document.getElementById("customSplitBox");
+
+    const totalAmountInput = document.getElementById("totalAmountInput");
+    const paidInputs = document.querySelectorAll(".paid-input");
+    const customSplitInputs = document.querySelectorAll(".custom-split-input");
+    const paidSumLabel = document.getElementById("paidSumLabel");
+    const splitSumLabel = document.getElementById("splitSumLabel");
+
+    function togglePayerMode() {
+        if (payerMultiple.checked) {
+            singlePayerBox.classList.add("d-none");
+            multiPayerBox.classList.remove("d-none");
+        } else {
+            multiPayerBox.classList.add("d-none");
+            singlePayerBox.classList.remove("d-none");
+        }
+    }
+
+    function toggleSplitMode() {
+        if (customRadio.checked) {
+            equalBox.classList.add("d-none");
+            customBox.classList.remove("d-none");
+        } else {
+            customBox.classList.add("d-none");
+            equalBox.classList.remove("d-none");
+        }
+    }
+
+    function updateSums() {
+        const bill = parseFloat(totalAmountInput.value) || 0;
+        let paidSum = 0;
+        paidInputs.forEach((inp) => { paidSum += parseFloat(inp.value) || 0; });
+        paidSumLabel.textContent = `Paid entered: ${paidSum.toFixed(2)} / Bill: ${bill.toFixed(2)}`;
+
+        let splitSum = 0;
+        customSplitInputs.forEach((inp) => { splitSum += parseFloat(inp.value) || 0; });
+        splitSumLabel.textContent = `Split entered: ${splitSum.toFixed(2)} / Bill: ${bill.toFixed(2)}`;
+    }
+
+    payerSingle.addEventListener("change", togglePayerMode);
+    payerMultiple.addEventListener("change", togglePayerMode);
+    equalRadio.addEventListener("change", toggleSplitMode);
+    customRadio.addEventListener("change", toggleSplitMode);
+    totalAmountInput.addEventListener("input", updateSums);
+    paidInputs.forEach((inp) => inp.addEventListener("input", updateSums));
+    customSplitInputs.forEach((inp) => inp.addEventListener("input", updateSums));
+</script>
+{% endblock %}
